@@ -1,10 +1,14 @@
 # Copyright (c) NXAI GmbH.
 # This software may be used and distributed according to the terms of the NXAI Community License Agreement.
 
+# One pinned base for both stages: tag for people, digest for reproducible builds.
+# Update both together (docker buildx imagetools inspect python:<tag>).
+ARG PYTHON_IMAGE=python:3.11.18-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+
 # -------------------------
 # Stage 1: Build
 # -------------------------
-FROM python:3.11-slim AS build
+FROM ${PYTHON_IMAGE} AS build
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -23,22 +27,33 @@ RUN apt-get update && \
 WORKDIR /app
 COPY requirements.txt .
 
-RUN pip install --no-cache-dir torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu && \
-    pip install --no-cache-dir -r requirements.txt
+# torchvision is not used by the server. setuptools is upgraded, not removed:
+# torch.compile (MODEL_COMPILE=1) may import it.
+RUN pip install --no-cache-dir --upgrade pip setuptools && \
+    pip install --no-cache-dir torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir -r requirements.txt && \
+    pip uninstall -y wheel
 
 # -------------------------
 # --- Stage 2: Runtime
 # -------------------------
-FROM python:3.11-slim
+FROM ${PYTHON_IMAGE}
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
-    g++ \
-    && rm -rf /var/lib/apt/lists/*
+# Security updates released since the base image was built. g++ is needed only
+# for torch.compile (MODEL_COMPILE=1).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && \
+    apt-get install -y --no-install-recommends g++ && \
+    rm -rf /var/lib/apt/lists/*
 
-# Bring in packages installed in build stage
+# Bring in packages installed in build stage. The base image's own packaging
+# tools are cleared first, so no older copies stay mixed in; pip is not needed
+# at runtime.
+RUN rm -rf /usr/local/lib/python3.11/site-packages/*
 COPY --from=build /usr/local /usr/local
+RUN rm -rf /usr/local/lib/python3.11/site-packages/pip /usr/local/lib/python3.11/site-packages/pip-*.dist-info \
+           /usr/local/lib/python3.11/ensurepip /usr/local/bin/pip*
 
 # Create non-root user
 RUN useradd --create-home --uid 1000 --shell /bin/bash appuser
@@ -58,6 +73,6 @@ USER appuser
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD curl -f http://localhost:8000/health || exit 1
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=10)"
 
 CMD ["python", "-m", "app.main"]
