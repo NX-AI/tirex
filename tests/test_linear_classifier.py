@@ -105,6 +105,26 @@ def test_fit_with_val_data(classification_data):
     assert classifier.head is not None
 
 
+def test_refit_with_more_classes_after_early_stopping(classification_data):
+    X_train, _, X_val, _ = classification_data
+    X_train, X_val = X_train[:8], X_val[:4]
+    y_train = torch.arange(8) % 4
+    y_val = torch.arange(4)
+
+    # Force early stopping after two single-batch epochs on each fit.
+    classifier = TirexLinearClassifier(device="cpu", max_epochs=3, patience=1, delta=1e6, seed=42)
+    classifier.fit((X_train, y_train % 2), val_data=(X_val, y_val % 2))
+    assert classifier.head.out_features == 2
+    assert classifier.trainer.early_stopper.early_stop
+
+    classifier.fit((X_train, y_train), val_data=(X_val, y_val))
+    assert classifier.head.out_features == 4
+    state = classifier.trainer.optimizer.state
+    for param in (classifier.head.weight, classifier.head.bias):
+        assert param in state
+        assert state[param]["step"] == 2
+
+
 def test_predict_proba(classification_data):
     X_train, y_train, X_test, y_test = classification_data
     n_classes = 3
