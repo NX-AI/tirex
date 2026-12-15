@@ -78,6 +78,24 @@ def test_fit_with_val_data(regression_data):
     assert regressor.head is not None
 
 
+def test_refit_trains_new_head(regression_data):
+    X_train, y_train, _, _ = regression_data
+    train_data = (X_train[:10], y_train[:10])
+    regressor = TirexLinearRegressor(device="cpu", max_epochs=1, seed=42)
+
+    # Start both heads from the same weights and compare their learned parameters.
+    torch.manual_seed(42)
+    regressor.fit(train_data)
+    first_head = regressor.head
+    torch.manual_seed(42)
+    regressor.fit(train_data)
+
+    assert regressor.head is not first_head
+    assert regressor.head.weight in regressor.trainer.optimizer.state
+    torch.testing.assert_close(regressor.head.weight, first_head.weight)
+    torch.testing.assert_close(regressor.head.bias, first_head.bias)
+
+
 def test_predict(regression_data):
     X_train, y_train, X_test, y_test = regression_data
 

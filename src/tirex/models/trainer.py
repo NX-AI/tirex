@@ -106,10 +106,11 @@ class Trainer:
 
         self._freeze_embedding()
 
-        if self.optimizer is None:
-            self.optimizer = torch.optim.AdamW(
-                self.model.parameters(), lr=self.train_config.lr, weight_decay=self.train_config.weight_decay
-            )
+        # Reset training state for the new head created by each fit.
+        self.optimizer = torch.optim.AdamW(
+            self.model.parameters(), lr=self.train_config.lr, weight_decay=self.train_config.weight_decay
+        )
+        self.early_stopper = EarlyStopping(patience=self.train_config.patience, delta=self.train_config.delta)
 
         train_loader, val_loader = self._create_data_loaders(train_data, val_data)
 
