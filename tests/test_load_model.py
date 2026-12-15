@@ -6,6 +6,7 @@ import warnings
 import pytest
 import torch
 
+import tirex.base
 from tirex import load_model
 
 
@@ -65,3 +66,22 @@ def test_load_model_with_mps_device():
         context = torch.randn(1, 64).to("mps")
         _, _ = model.forecast(context, prediction_length=32)
         assert len(w) == 0  # no warnings check
+
+
+def test_load_model_announces_tirex2_once(monkeypatch, capsys):
+    monkeypatch.setattr(tirex.base, "_announcement_shown", False)
+    monkeypatch.delenv("TIREX_NO_ANNOUNCEMENT", raising=False)
+
+    load_model("NX-AI/TiRex", device="cpu")
+    assert "TiRex-2 is now available" in capsys.readouterr().out
+
+    load_model("NX-AI/TiRex", device="cpu")
+    assert "TiRex-2" not in capsys.readouterr().out
+
+
+def test_load_model_announcement_can_be_disabled(monkeypatch, capsys):
+    monkeypatch.setattr(tirex.base, "_announcement_shown", False)
+    monkeypatch.setenv("TIREX_NO_ANNOUNCEMENT", "1")
+
+    load_model("NX-AI/TiRex", device="cpu")
+    assert "TiRex-2" not in capsys.readouterr().out
