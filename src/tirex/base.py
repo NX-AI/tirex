@@ -15,9 +15,36 @@ from tirex.models.slstm.cell import sLSTMCellTorch
 T = TypeVar("T", bound="PretrainedModel")
 VERSION_DELIMITER = "-"
 
+TIREX2_ANNOUNCEMENT = """
+------------------------------------------------------------------------
+  TiRex-2 is now available
+
+  The next generation of TiRex adds native multivariate forecasting,
+  with support for past and future-known covariates.
+
+  Install:  pip install tirex-2
+  Model:    https://huggingface.co/NX-AI/TiRex-2
+  Code:     https://github.com/NX-AI/tirex-2
+
+  To hide this message, set an environment variable before loading:
+    Shell:   export TIREX_NO_ANNOUNCEMENT=1
+    Python:  os.environ["TIREX_NO_ANNOUNCEMENT"] = "1"
+------------------------------------------------------------------------
+"""
+_announcement_shown = False
+
 
 def skip_cuda():
     return os.getenv("TIREX_NO_CUDA", "False").lower() in ("true", "1", "t")
+
+
+def announce_tirex2():
+    """Print the TiRex-2 announcement, at most once per process."""
+    global _announcement_shown
+    if _announcement_shown or os.getenv("TIREX_NO_ANNOUNCEMENT", "False").lower() in ("true", "1", "t"):
+        return
+    _announcement_shown = True
+    print(TIREX2_ANNOUNCEMENT, flush=True)
 
 
 def xlstm_available():
@@ -142,6 +169,8 @@ def load_model(
     if model_cls is None:
         raise ValueError(f"Invalid model id {model_id}")
 
-    return model_cls.from_pretrained(
+    model = model_cls.from_pretrained(
         path, device=device, backend=backend, compile=compile, hf_kwargs=hf_kwargs, ckp_kwargs=ckp_kwargs
     )
+    announce_tirex2()
+    return model

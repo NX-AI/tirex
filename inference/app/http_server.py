@@ -15,7 +15,14 @@ model = TirexModel(settings)
 model.warmup()
 
 
-app = FastAPI(title="Tirex API")
+app = FastAPI(
+    title="Tirex API",
+    description=(
+        "**TiRex-2 is now available**, with native multivariate forecasting and support for "
+        "past and future-known covariates. "
+        "[Model](https://huggingface.co/NX-AI/TiRex-2) | [Code](https://github.com/NX-AI/tirex-2)"
+    ),
+)
 print(f"\033[32mINFO\033[0m:     Access Swagger documentation at http://{settings.http_host}:{settings.http_port}/docs")
 
 
