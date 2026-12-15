@@ -1,9 +1,9 @@
 # python 3.11
 
-fastapi[standard]==0.113.0
-paho-mqtt==2.1.0
-pydantic==2.11.7
-fastmcp==2.14.0
-pydantic-settings==2.11.0
-requests==2.32.5
+fastapi[standard]==0.165.2
+paho-mqtt==2.2.0
+pydantic==2.14.4
+fastmcp==4.2.7
+pydantic-settings==2.16.4
+requests==2.34.2
 tirex-ts
